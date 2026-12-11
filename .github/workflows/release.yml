@@ -1,0 +1,173 @@
+name: Test and package BKOAC
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Source version tag (or main for a verification-only run)
+        required: true
+        type: string
+      create_draft:
+        description: Attach the verified packages to a draft release
+        type: boolean
+        default: true
+
+permissions: {}
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  test-linux:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.source.outputs.commit }}
+    steps:
+      - id: ref
+        name: Select source ref
+        env:
+          TAG: ${{ inputs.tag }}
+          CREATE_DRAFT: ${{ inputs.create_draft }}
+        run: |
+          if [[ "$TAG" == main && "$CREATE_DRAFT" == false ]]; then
+            echo "ref=refs/heads/main" >> "$GITHUB_OUTPUT"
+          elif [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] && git check-ref-format "refs/tags/$TAG"; then
+            echo "ref=refs/tags/$TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "Choose a version tag, or use main with the draft option off." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: rillard/bkoac
+          ref: ${{ steps.ref.outputs.ref }}
+          ssh-key: ${{ secrets.BKOAC_SOURCE_KEY }}
+          persist-credentials: false
+      - id: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt -r requirements-packaging.txt
+      - name: Run full test suite and authored replays
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        shell: bash
+        run: |
+          if ! python tools/profile_tests.py > "$RUNNER_TEMP/test.log" 2>&1; then
+            grep -E '^(FAIL|ERROR): [a-zA-Z0-9_]+ ' "$RUNNER_TEMP/test.log" | cut -d' ' -f1-2 || true
+            exit 1
+          fi
+          grep -E '^Ran [0-9]+ tests?' "$RUNNER_TEMP/test.log"
+
+  package:
+    needs: test-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            name: BKOAC-macOS-arm64
+            file: dist/macos-arm64/BKOAC-macOS-arm64.dmg
+          - os: windows-2025
+            name: BKOAC-Windows-x64
+            file: dist/windows-x64/BKOAC-Windows-x64.zip
+    runs-on: ${{ matrix.os }}
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: rillard/bkoac
+          ref: ${{ needs.test-linux.outputs.source }}
+          ssh-key: ${{ secrets.BKOAC_SOURCE_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt -r requirements-packaging.txt
+      - name: Run full test suite and authored replays
+        shell: bash
+        run: |
+          if ! python tools/profile_tests.py > "$RUNNER_TEMP/test.log" 2>&1; then
+            grep -E '^(FAIL|ERROR): [a-zA-Z0-9_]+ ' "$RUNNER_TEMP/test.log" | cut -d' ' -f1-2 || true
+            exit 1
+          fi
+          grep -E '^Ran [0-9]+ tests?' "$RUNNER_TEMP/test.log"
+      - name: Build and verify macOS package
+        if: runner.os == 'macOS'
+        env:
+          BOAC_DATA_DIR: ${{ runner.temp }}/bkoac-smoke
+        run: |
+          python tools/package_macos.py --clean
+          "dist/macos-arm64/Bandit Kings of Ancient China.app/Contents/MacOS/Bandit Kings of Ancient China" \
+            --replay-game tests/fixtures/games/troops-equipment.game.json --record "$RUNNER_TEMP/smoke.jsonl"
+          test -s "$RUNNER_TEMP/smoke.jsonl"
+          cd dist/macos-arm64
+          shasum -a 256 BKOAC-macOS-arm64.dmg > BKOAC-macOS-arm64.dmg.sha256
+      - name: Build and verify Windows package
+        if: runner.os == 'Windows'
+        env:
+          BOAC_DATA_DIR: ${{ runner.temp }}/bkoac-smoke
+        shell: pwsh
+        run: |
+          python tools/package_windows.py --clean
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $PWD 'dist/windows-x64/Bandit Kings of Ancient China/Bandit Kings of Ancient China.exe'
+          $record = Join-Path $env:RUNNER_TEMP 'smoke.jsonl'
+          $argsList = @('--replay-game', 'tests/fixtures/games/troops-equipment.game.json', '--record', ('"{0}"' -f $record))
+          $process = Start-Process -FilePath $exe -ArgumentList $argsList -Wait -PassThru
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          if (!(Test-Path $record) -or (Get-Item $record).Length -eq 0) { throw 'Frozen replay produced no recording' }
+      - name: Upload package and checksum
+        if: inputs.create_draft
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ matrix.file }}
+            ${{ matrix.file }}.sha256
+          if-no-files-found: error
+          retention-days: 3
+
+  draft:
+    if: inputs.create_draft
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create or refresh draft
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          assets=(BKOAC-macOS-arm64.dmg BKOAC-Windows-x64.zip)
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+            test -s "$asset.sha256"
+            expected=$(sha256sum "$asset")
+            actual=$(cat "$asset.sha256")
+            if [[ "${actual%$'\r'}" != "$expected" ]]; then
+              echo "Checksum mismatch for $asset" >&2
+              exit 1
+            fi
+          done
+          files=("${assets[@]}" "${assets[@]/%/.sha256}")
+          releases=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")
+          draft=$(jq -r --arg tag "$RELEASE_TAG" '.[][] | select(.tag_name == $tag) | .draft' <<< "$releases")
+          case "$draft" in
+            true) gh release upload "$RELEASE_TAG" "${files[@]}" --clobber ;;
+            '') gh release create "$RELEASE_TAG" "${files[@]}" --draft --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "BKOAC $RELEASE_TAG" ;;
+            *) echo "Release $RELEASE_TAG is already published." >&2; exit 1 ;;
+          esac
