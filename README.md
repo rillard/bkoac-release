@@ -6,11 +6,11 @@ stronghold. Manage your lands and supplies, command armies in tactical battles,
 and grow your reputation until you can challenge Gao Qiu.
 
 Choose between the **Original look** and **New look** when you launch the game.
-The screenshots below show the New look.
+These screenshots preview the New look in the [December 11 verified build](https://github.com/rillard/bkoac-release/actions/runs/48757564019). For the published version, see [Releases](https://github.com/rillard/bkoac-release/releases/latest).
 
-![Parchment campaign map with prefectures, rival factions and domain management](docs/images/campaign.png)
+![Yang Zhi in Da Yuan Fu, with the campaign map spread across a wooden desk](docs/images/campaign.png)
 
-![Tactical battle with heroes, troops, mountains and castles](docs/images/battle.png)
+![Shi Jin’s turn at He Zhong Fu, with troops and castles on a hex map divided by rivers](docs/images/battle.png)
 
 ## Download and install
 
