@@ -6,7 +6,7 @@ stronghold. Manage your lands and supplies, command armies in tactical battles,
 and grow your reputation until you can challenge Gao Qiu.
 
 Choose between the **Original look** and **New look** when you launch the game.
-These screenshots preview the New look in the [December 11 verified build](https://github.com/rillard/bkoac-release/actions/runs/48757564019). For the published version, see [Releases](https://github.com/rillard/bkoac-release/releases/latest).
+The screenshots below show the New look.
 
 ![Yang Zhi in Da Yuan Fu, with the campaign map spread across a wooden desk](docs/images/campaign.png)
 
@@ -14,14 +14,17 @@ These screenshots preview the New look in the [December 11 verified build](https
 
 ## Download and install
 
-The links below download the latest published version. Both packages include
-Python and Pygame. Each download has a matching SHA-256 checksum on the
-[release page](https://github.com/rillard/bkoac-release/releases/latest).
+[Version 0.1.6](https://github.com/rillard/bkoac-release/releases/tag/v0.1.6) brings
+the same campaign controls to local and LAN play. Both packages include
+Python and Pygame. For LAN games, install the same version on both computers.
+Keep your previous version to finish LAN matches saved with that build.
 
-| Your computer | Latest download | Installation |
+| Your computer | v0.1.6 download | Installation |
 | --- | --- | --- |
-| macOS — Apple Silicon (M-series) | [Download DMG](https://github.com/rillard/bkoac-release/releases/latest/download/BKOAC-macOS-arm64.dmg) | Open the DMG, drag **Bandit Kings of Ancient China** into **Applications**, then open it from there. |
-| Windows — 64-bit (x64) | [Download ZIP](https://github.com/rillard/bkoac-release/releases/latest/download/BKOAC-Windows-x64.zip) | Extract the entire ZIP, open the **Bandit Kings of Ancient China** folder, and run **Bandit Kings of Ancient China.exe**. Keep the executable and its support files together. |
+| macOS — Apple Silicon (M-series) | [Download DMG](https://github.com/rillard/bkoac-release/releases/download/v0.1.6/BKOAC-macOS-arm64.dmg) · [SHA-256](https://github.com/rillard/bkoac-release/releases/download/v0.1.6/BKOAC-macOS-arm64.dmg.sha256) | Open the DMG, drag **Bandit Kings of Ancient China** into **Applications**, then open it from there. |
+| Windows — 64-bit (x64) | [Download ZIP](https://github.com/rillard/bkoac-release/releases/download/v0.1.6/BKOAC-Windows-x64.zip) · [SHA-256](https://github.com/rillard/bkoac-release/releases/download/v0.1.6/BKOAC-Windows-x64.zip.sha256) | Extract the entire ZIP, open the **Bandit Kings of Ancient China** folder, and run **Bandit Kings of Ancient China.exe**. Keep the executable and its support files together. |
+
+[Latest release](https://github.com/rillard/bkoac-release/releases/latest) · [All releases](https://github.com/rillard/bkoac-release/releases)
 
 ## How to play
 
@@ -41,9 +44,11 @@ screenshot or game recording if it helps explain the problem.
 The [release workflow](https://github.com/rillard/bkoac-release/actions/workflows/release.yml)
 tests the game on Linux, macOS and Windows. It also runs a recorded game in
 each packaged desktop build to check that the installed game can play it back.
+[View the v0.1.6 build results](https://github.com/rillard/bkoac-release/actions/runs/49129698820).
 
 Maintainers can select **Run workflow** on `main` and enter a version tag from
 the private source repository. With the draft option selected, a successful run
 attaches both packages and their checksums to a draft. Publishing that draft
-updates the player downloads. To verify the current source without creating a
+updates the latest release. Update the versioned download and build links
+above for each published release. To verify the current source without creating a
 release, enter `main` and clear the draft option.
