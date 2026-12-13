@@ -58,6 +58,8 @@ jobs:
         run: |
           if ! python tools/profile_tests.py > "$RUNNER_TEMP/test.log" 2>&1; then
             grep -E '^(FAIL|ERROR): [a-zA-Z0-9_]+ ' "$RUNNER_TEMP/test.log" | cut -d' ' -f1-2 || true
+            # Keep source, paths and assertion values out of the public log.
+            sed -nE 's/^  File ".*test_[a-zA-Z0-9_]+\.py", line ([0-9]+), in .*/Test line \1/p' "$RUNNER_TEMP/test.log"
             exit 1
           fi
           grep -E '^Ran [0-9]+ tests?' "$RUNNER_TEMP/test.log"
@@ -94,6 +96,8 @@ jobs:
         run: |
           if ! python tools/profile_tests.py > "$RUNNER_TEMP/test.log" 2>&1; then
             grep -E '^(FAIL|ERROR): [a-zA-Z0-9_]+ ' "$RUNNER_TEMP/test.log" | cut -d' ' -f1-2 || true
+            # Keep source, paths and assertion values out of the public log.
+            sed -nE 's/^  File ".*test_[a-zA-Z0-9_]+\.py", line ([0-9]+), in .*/Test line \1/p' "$RUNNER_TEMP/test.log"
             exit 1
           fi
           grep -E '^Ran [0-9]+ tests?' "$RUNNER_TEMP/test.log"
